@@ -1,8 +1,8 @@
 # JSON:API Response Format
 
-> Implementation: `pkg/jsonapi/`
-
 APIGate implements the [JSON:API v1.1 specification](https://jsonapi.org/format/1.1/).
+
+---
 
 ## Content Type
 
@@ -11,6 +11,8 @@ All API responses use the JSON:API media type:
 ```
 Content-Type: application/vnd.api+json
 ```
+
+---
 
 ## Document Structure
 
@@ -27,18 +29,7 @@ Every JSON:API response is a **document** with these possible members:
 | `included` | Resource[] | Related resources (compound documents) | Optional |
 | `jsonapi` | object | JSON:API version info | Optional |
 
-**Implementation**: `pkg/jsonapi/types.go:7-14`
-
-```go
-type Document struct {
-    Data     any        `json:"data,omitempty"`
-    Errors   []Error    `json:"errors,omitempty"`
-    Meta     Meta       `json:"meta,omitempty"`
-    Links    *Links     `json:"links,omitempty"`
-    Included []Resource `json:"included,omitempty"`
-    JSONAPI  *JSONAPI   `json:"jsonapi,omitempty"`
-}
-```
+---
 
 ## Resource Objects
 
@@ -54,19 +45,6 @@ A resource object represents a single entity.
 | `relationships` | object | Related resources | Optional |
 | `links` | object | Resource links | Optional |
 | `meta` | object | Resource metadata | Optional |
-
-**Implementation**: `pkg/jsonapi/types.go:17-24`
-
-```go
-type Resource struct {
-    Type          string                  `json:"type"`
-    ID            string                  `json:"id"`
-    Attributes    map[string]any          `json:"attributes,omitempty"`
-    Relationships map[string]Relationship `json:"relationships,omitempty"`
-    Links         *ResourceLinks          `json:"links,omitempty"`
-    Meta          Meta                    `json:"meta,omitempty"`
-}
-```
 
 ### Example: Single Resource Response
 
@@ -127,6 +105,8 @@ type Resource struct {
 }
 ```
 
+---
+
 ## Relationships
 
 Relationships describe connections between resources.
@@ -166,7 +146,7 @@ Relationships describe connections between resources.
 }
 ```
 
-**Implementation**: `pkg/jsonapi/resource.go:52-77`
+---
 
 ## Links Object
 
@@ -181,7 +161,7 @@ Links provide navigation URLs.
 | `prev` | Previous page (pagination) |
 | `next` | Next page (pagination) |
 
-**Implementation**: `pkg/jsonapi/types.go:41-48`
+---
 
 ## Meta Object
 
@@ -194,21 +174,9 @@ Meta contains non-standard information. Common uses:
 | `per_page` | int | Items per page |
 | `pages` | int | Total pages |
 
-## Response Helpers
+---
 
-The `pkg/jsonapi/response.go` provides convenience functions:
-
-| Function | HTTP Status | Use Case |
-|----------|-------------|----------|
-| `WriteResource` | Variable | Single resource |
-| `WriteCollection` | 200 | Resource collection |
-| `WriteCreated` | 201 | Resource created |
-| `WriteNoContent` | 204 | Successful delete |
-| `WriteAccepted` | 202 | Async operation started |
-| `WriteMeta` | Variable | Metadata-only response |
-| `WriteError` | Variable | Error response |
-
-### Status Code Usage
+## Status Code Usage
 
 | Status | Usage |
 |--------|-------|
@@ -227,6 +195,8 @@ The `pkg/jsonapi/response.go` provides convenience functions:
 | 501 Not Implemented | Feature not implemented |
 | 503 Service Unavailable | Service temporarily unavailable |
 
+---
+
 ## Request Format
 
 ### Creating Resources
@@ -241,44 +211,14 @@ POST requests should send resource data in the request body:
 }
 ```
 
-> Note: APIGate currently accepts flat JSON for creation, not wrapped in `data.attributes`. This may change in future versions.
-
 ### Updating Resources
 
 PUT/PATCH requests follow the same format as creation.
 
-## Building Resources
+---
 
-Use the fluent builder API:
+## See Also
 
-```go
-import "github.com/artpar/apigate/pkg/jsonapi"
-
-// Create a resource
-resource := jsonapi.NewResource("users", "usr_123").
-    Attr("email", "user@example.com").
-    Attr("name", "John Doe").
-    Attr("status", "active").
-    BelongsTo("plan", "plans", "plan_pro").
-    Build()
-
-// Write response
-jsonapi.WriteResource(w, http.StatusOK, resource)
-```
-
-## Building Documents
-
-```go
-// Collection with pagination
-pagination := jsonapi.NewPagination(total, page, perPage, baseURL)
-jsonapi.WriteCollection(w, http.StatusOK, resources, pagination)
-
-// Error response
-jsonapi.WriteError(w, jsonapi.ErrNotFound("user"))
-
-// Meta-only response
-jsonapi.WriteMeta(w, http.StatusOK, jsonapi.Meta{
-    "status": "healthy",
-    "version": "1.0.0",
-})
-```
+- [[Error-Codes]] - Error response format
+- [[Pagination]] - Pagination parameters
+- [[Resource-Types]] - Available resource types
