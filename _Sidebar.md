@@ -55,6 +55,7 @@
 * [[Error-Codes]]
 * [[Pagination]]
 * [[Resource-Types]]
+* [[Metering-API]]
 
 ---
 

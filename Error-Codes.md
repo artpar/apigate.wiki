@@ -101,6 +101,15 @@ APIGate returns errors in JSON:API format with consistent error codes.
 | `upstream_timeout` | Upstream Timeout | Upstream service timed out |
 | `service_unavailable` | Service Unavailable | Service temporarily unavailable |
 
+### Metering Errors (Metering API)
+
+| Code | Title | Status | Description |
+|------|-------|--------|-------------|
+| `invalid_event_type` | Invalid Event Type | 422 | Event type not recognized |
+| `duplicate_event` | Duplicate Event | 409 | Event ID already processed |
+| `invalid_quantity` | Invalid Quantity | 422 | Quantity must be > 0 |
+| `invalid_timestamp` | Invalid Timestamp | 422 | Timestamp in future or too old |
+
 ---
 
 ## Error Response Examples

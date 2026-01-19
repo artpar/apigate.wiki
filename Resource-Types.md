@@ -330,26 +330,34 @@ Represents webhook subscriptions.
 
 ## Usage Events
 
-Represents API usage records (read-only).
+Represents API usage records. Events can originate from the proxy (automatic) or external services (via [[Metering-API]]).
 
 **Type**: `usage_events`
 
 **Endpoints**:
 - `GET /admin/usage` - List usage events
 - `GET /admin/users/:id/usage` - User's usage
+- `POST /api/v1/meter` - Submit external events ([[Metering-API]])
+- `GET /api/v1/meter` - Query events (admin only)
 
 **Attributes**:
 
 | Attribute | Type | Description |
 |-----------|------|-------------|
-| `method` | string | HTTP method |
-| `path` | string | Request path |
-| `status_code` | int | Response status |
-| `latency_ms` | int | Response time |
-| `request_bytes` | int | Request size |
-| `response_bytes` | int | Response size |
-| `metered_units` | int | Usage units |
-| `created_at` | timestamp | Request time |
+| `user_id` | string | User who generated the event |
+| `event_type` | string | Event category (e.g., `api.request`, `deployment.started`) |
+| `resource_id` | string | Identifier of the resource used |
+| `resource_type` | string | Type of resource (e.g., `deployment`, `storage`) |
+| `quantity` | float | Units consumed (default: 1.0) |
+| `source` | string | Event origin: `proxy` or service name |
+| `metadata` | object | Arbitrary key-value context |
+| `timestamp` | timestamp | When the event occurred |
+| `method` | string | HTTP method (proxy events) |
+| `path` | string | Request path (proxy events) |
+| `status_code` | int | Response status (proxy events) |
+| `latency_ms` | int | Response time (proxy events) |
+| `request_bytes` | int | Request size (proxy events) |
+| `response_bytes` | int | Response size (proxy events) |
 
 **Relationships**:
 
@@ -358,6 +366,30 @@ Represents API usage records (read-only).
 | `user` | users | Request user |
 | `api_key` | api_keys | API key used |
 | `route` | routes | Matched route |
+
+**Example (External Event)**:
+
+```json
+{
+  "data": {
+    "type": "usage_events",
+    "id": "evt_abc123",
+    "attributes": {
+      "user_id": "usr_xyz789",
+      "event_type": "deployment.started",
+      "resource_id": "depl_456",
+      "resource_type": "deployment",
+      "quantity": 1,
+      "source": "hoster-service",
+      "metadata": {
+        "template_id": "tmpl_789",
+        "region": "us-east-1"
+      },
+      "timestamp": "2026-01-19T12:00:00Z"
+    }
+  }
+}
+```
 
 ---
 
