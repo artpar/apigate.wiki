@@ -1,42 +1,52 @@
-# Resource Types
+# Resource Types Specification
 
-APIGate exposes these resource types via its JSON:API endpoints.
+> Implementation: `adapters/http/admin/`
 
----
+This document defines all JSON:API resource types used in the APIGate API.
 
-## Users
+## Resource Type Constants
 
-Represents API customers.
+| Type Constant | Resource Type | Implementation |
+|---------------|---------------|----------------|
+| `TypeUser` | `users` | `adapters/http/admin/admin.go:23` |
+| `TypeKey` | `api_keys` | `adapters/http/admin/admin.go:24` |
+| `TypeSession` | `sessions` | `adapters/http/admin/admin.go:25` |
+| `TypePlan` | `plans` | `adapters/http/admin/plans.go:14` |
+| `TypeRoute` | `routes` | `adapters/http/admin/routes.go:19` |
+| `TypeUpstream` | `upstreams` | `adapters/http/admin/routes.go:20` |
+| `TypeUsageEvent` | `usage_events` | `adapters/http/admin/meter.go:20` |
+
+## Users Resource
 
 **Type**: `users`
 
-**Endpoints**:
-- `GET /admin/users` - List users
-- `GET /admin/users/:id` - Get user
-- `POST /admin/users` - Create user
-- `PUT /admin/users/:id` - Update user
-- `DELETE /admin/users/:id` - Delete user
+### Attributes
 
-**Attributes**:
+| Attribute | Type | Description | Mutable |
+|-----------|------|-------------|---------|
+| `email` | string | User's email address | Yes |
+| `name` | string | User's display name | Yes |
+| `status` | enum | Account status | Yes |
+| `plan_id` | string | Associated plan ID | Yes |
+| `created_at` | timestamp | Creation time | No |
+| `updated_at` | timestamp | Last update time | No |
 
-| Attribute | Type | Description |
-|-----------|------|-------------|
-| `email` | string | Email address (unique, required) |
-| `name` | string | Display name |
-| `status` | enum | active, pending, suspended, cancelled |
-| `plan_id` | string | Assigned plan ID |
-| `created_at` | timestamp | Creation time |
-| `updated_at` | timestamp | Last update time |
+### Status Values
 
-**Relationships**:
+| Status | Description |
+|--------|-------------|
+| `pending` | Account awaiting verification |
+| `active` | Account active and operational |
+| `suspended` | Account temporarily disabled |
+| `cancelled` | Account closed |
+
+### Relationships
 
 | Relationship | Type | Description |
 |--------------|------|-------------|
-| `plan` | plans | User's subscription plan |
-| `api_keys` | api_keys[] | User's API keys |
-| `groups` | groups[] | Groups user belongs to |
+| `plan` | to-one | User's pricing plan |
 
-**Example**:
+### Example
 
 ```json
 {
@@ -48,7 +58,8 @@ Represents API customers.
       "name": "John Doe",
       "status": "active",
       "plan_id": "plan_pro",
-      "created_at": "2025-01-19T10:00:00Z"
+      "created_at": "2025-01-19T10:00:00Z",
+      "updated_at": "2025-01-19T10:00:00Z"
     },
     "relationships": {
       "plan": {
@@ -59,40 +70,170 @@ Represents API customers.
 }
 ```
 
+### Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/admin/users` | List users (paginated) |
+| POST | `/admin/users` | Create user |
+| GET | `/admin/users/{id}` | Get user |
+| PUT | `/admin/users/{id}` | Update user |
+| DELETE | `/admin/users/{id}` | Delete user |
+
+**Implementation**: `adapters/http/admin/admin.go:646-660`
+
 ---
 
-## Plans
+## API Keys Resource
 
-Represents subscription/pricing plans.
+**Type**: `api_keys`
 
-**Type**: `plans`
+### Attributes
 
-**Endpoints**:
-- `GET /admin/plans` - List plans
-- `GET /admin/plans/:id` - Get plan
-- `POST /admin/plans` - Create plan
-- `PUT /admin/plans/:id` - Update plan
-- `DELETE /admin/plans/:id` - Delete plan
+| Attribute | Type | Description | Mutable |
+|-----------|------|-------------|---------|
+| `name` | string | Key name/description | Yes |
+| `prefix` | string | Key prefix (for identification) | No |
+| `expires_at` | timestamp | Expiration time | Yes |
+| `last_used` | timestamp | Last usage time | No |
+| `revoked_at` | timestamp | Revocation time | No |
+| `created_at` | timestamp | Creation time | No |
 
-**Attributes**:
+### Relationships
+
+| Relationship | Type | Description |
+|--------------|------|-------------|
+| `user` | to-one | Key owner |
+
+### Example: Create Response
+
+The full key is returned in `meta` at creation (only shown once):
+
+```json
+{
+  "data": {
+    "type": "api_keys",
+    "id": "key_abc123",
+    "attributes": {
+      "name": "Production Key",
+      "prefix": "ak_abc123def456",
+      "created_at": "2025-01-19T10:00:00Z"
+    },
+    "relationships": {
+      "user": {
+        "data": { "type": "users", "id": "usr_xyz789" }
+      }
+    },
+    "meta": {
+      "key": "ak_abc123def456789...(full key)",
+      "note": "Save this key securely. It will not be shown again."
+    }
+  }
+}
+```
+
+### Example: List Response
+
+Keys in list don't include the full key:
+
+```json
+{
+  "data": {
+    "type": "api_keys",
+    "id": "key_abc123",
+    "attributes": {
+      "name": "Production Key",
+      "prefix": "ak_abc123def456",
+      "last_used": "2025-01-19T09:00:00Z",
+      "created_at": "2025-01-19T08:00:00Z"
+    },
+    "relationships": {
+      "user": {
+        "data": { "type": "users", "id": "usr_xyz789" }
+      }
+    }
+  }
+}
+```
+
+### Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/admin/keys` | List all keys |
+| GET | `/admin/keys?user_id={id}` | List keys for user |
+| POST | `/admin/keys` | Create key |
+| DELETE | `/admin/keys/{id}` | Revoke key |
+
+**Implementation**: `adapters/http/admin/admin.go:827-846`
+
+---
+
+## Sessions Resource
+
+**Type**: `sessions`
+
+### Attributes
 
 | Attribute | Type | Description |
 |-----------|------|-------------|
-| `name` | string | Plan name (required, unique) |
-| `description` | string | Plan description |
-| `price_monthly` | int | Monthly price in cents |
-| `overage_price` | int | Overage price per unit in cents |
-| `requests_per_month` | int | Monthly quota (0 = unlimited) |
-| `rate_limit_per_minute` | int | Rate limit (default: 60) |
-| `trial_days` | int | Free trial period in days |
-| `stripe_price_id` | string | Stripe price ID |
-| `paddle_price_id` | string | Paddle price ID |
-| `lemon_variant_id` | string | LemonSqueezy variant ID |
-| `is_default` | bool | Default plan for new users |
-| `enabled` | bool | Plan available for selection |
-| `created_at` | timestamp | Creation time |
+| `user_id` | string | Authenticated user ID |
+| `user_email` | string | User's email |
+| `token` | string | Session token |
+| `expires_at` | timestamp | Session expiration |
 
-**Example**:
+### Example
+
+```json
+{
+  "data": {
+    "type": "sessions",
+    "id": "sess_abc123",
+    "attributes": {
+      "user_id": "usr_xyz789",
+      "user_email": "user@example.com",
+      "token": "session_token_value",
+      "expires_at": "2025-01-20T10:00:00Z"
+    }
+  }
+}
+```
+
+### Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/admin/login` | Create session |
+| POST | `/admin/logout` | End session |
+
+**Implementation**: `adapters/http/admin/admin.go:847-856`
+
+---
+
+## Plans Resource
+
+**Type**: `plans`
+
+### Attributes
+
+| Attribute | Type | Description | Mutable |
+|-----------|------|-------------|---------|
+| `name` | string | Plan name | Yes |
+| `description` | string | Plan description | Yes |
+| `rate_limit_per_minute` | int | Requests per minute | Yes |
+| `requests_per_month` | int | Monthly request quota | Yes |
+| `price_monthly` | int | Monthly price in cents | Yes |
+| `overage_price` | int | Per-request overage price | Yes |
+| `trial_days` | int | Trial period length | Yes |
+| `stripe_price_id` | string | Stripe price ID | Yes |
+| `paddle_price_id` | string | Paddle price ID | Yes |
+| `lemon_variant_id` | string | LemonSqueezy variant ID | Yes |
+| `is_default` | bool | Default plan flag | Yes |
+| `enabled` | bool | Plan availability | Yes |
+| `created_at` | timestamp | Creation time | No |
+| `updated_at` | timestamp | Last update time | No |
+
+### Example
 
 ```json
 {
@@ -101,273 +242,334 @@ Represents subscription/pricing plans.
     "id": "plan_pro",
     "attributes": {
       "name": "Pro",
-      "description": "For production workloads",
-      "price_monthly": 9900,
-      "requests_per_month": 100000,
+      "description": "For production applications",
       "rate_limit_per_minute": 600,
+      "requests_per_month": 100000,
+      "price_monthly": 2900,
+      "overage_price": 1,
       "trial_days": 14,
+      "stripe_price_id": "price_xxx",
+      "paddle_price_id": "pri_xxx",
+      "lemon_variant_id": "var_xxx",
       "is_default": false,
-      "enabled": true
+      "enabled": true,
+      "created_at": "2025-01-01T00:00:00Z",
+      "updated_at": "2025-01-15T00:00:00Z"
     }
   }
 }
 ```
 
----
+### Endpoints
 
-## API Keys
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/admin/plans` | List plans |
+| POST | `/admin/plans` | Create plan |
+| GET | `/admin/plans/{id}` | Get plan |
+| PUT | `/admin/plans/{id}` | Update plan |
+| DELETE | `/admin/plans/{id}` | Delete plan |
 
-Represents authentication tokens for API access.
-
-**Type**: `api_keys`
-
-**Endpoints**:
-- `GET /admin/keys` - List keys
-- `GET /admin/keys/:id` - Get key
-- `POST /admin/keys` - Create key (returns full key once)
-- `DELETE /admin/keys/:id` - Revoke key
-
-**Attributes**:
-
-| Attribute | Type | Description |
-|-----------|------|-------------|
-| `name` | string | Key name |
-| `prefix` | string | Key prefix for identification (immutable) |
-| `key` | string | Full key (only on creation) |
-| `scopes` | JSON | Allowed scopes |
-| `expires_at` | timestamp | Expiration time |
-| `last_used` | timestamp | Last usage time |
-| `revoked_at` | timestamp | Revocation time |
-| `created_at` | timestamp | Creation time |
-
-**Relationships**:
-
-| Relationship | Type | Description |
-|--------------|------|-------------|
-| `user` | users | Key owner (if user key) |
-| `group` | groups | Key owner (if group key) |
-| `created_by` | users | User who created the key |
-
-**Example** (on creation):
-
-```json
-{
-  "data": {
-    "type": "api_keys",
-    "id": "key_xyz789",
-    "attributes": {
-      "name": "Production Key",
-      "prefix": "ak_abc123",
-      "key": "ak_abc123def456789...",
-      "scopes": ["read", "write"],
-      "created_at": "2025-01-19T10:00:00Z"
-    },
-    "relationships": {
-      "user": {
-        "data": { "type": "users", "id": "usr_abc123" }
-      }
-    }
-  }
-}
-```
+**Implementation**: `adapters/http/admin/plans.go:324-343`
 
 ---
 
-## Upstreams
-
-Represents backend services.
-
-**Type**: `upstreams`
-
-**Endpoints**:
-- `GET /admin/upstreams` - List upstreams
-- `GET /admin/upstreams/:id` - Get upstream
-- `POST /admin/upstreams` - Create upstream
-- `PUT /admin/upstreams/:id` - Update upstream
-- `DELETE /admin/upstreams/:id` - Delete upstream
-
-**Attributes**:
-
-| Attribute | Type | Description |
-|-----------|------|-------------|
-| `name` | string | Upstream name |
-| `base_url` | string | Backend URL |
-| `timeout_ms` | int | Request timeout |
-| `max_idle_conns` | int | Connection pool size |
-| `auth_type` | enum | none, bearer, header, basic |
-| `auth_header` | string | Custom auth header name |
-| `health_check_path` | string | Health check endpoint |
-| `enabled` | bool | Upstream active |
-| `created_at` | timestamp | Creation time |
-
-**Example**:
-
-```json
-{
-  "data": {
-    "type": "upstreams",
-    "id": "ups_abc123",
-    "attributes": {
-      "name": "users-service",
-      "base_url": "https://api.internal/users",
-      "timeout_ms": 30000,
-      "max_idle_conns": 100,
-      "auth_type": "bearer",
-      "enabled": true
-    }
-  }
-}
-```
-
----
-
-## Routes
-
-Represents URL routing rules.
+## Routes Resource
 
 **Type**: `routes`
 
-**Endpoints**:
-- `GET /admin/routes` - List routes
-- `GET /admin/routes/:id` - Get route
-- `POST /admin/routes` - Create route
-- `PUT /admin/routes/:id` - Update route
-- `DELETE /admin/routes/:id` - Delete route
+### Attributes
 
-**Attributes**:
+| Attribute | Type | Description | Mutable |
+|-----------|------|-------------|---------|
+| `name` | string | Route name | Yes |
+| `host_pattern` | string | Host/domain pattern to match | Yes |
+| `host_match_type` | enum | How to match host | Yes |
+| `path_pattern` | string | URL pattern to match | Yes |
+| `match_type` | enum | Pattern match type | Yes |
+| `methods` | []string | HTTP methods | Yes |
+| `headers` | object | Header conditions to match | Yes |
+| `upstream_id` | string | Target upstream | Yes |
+| `path_rewrite` | string | Path transformation | Yes |
+| `method_override` | string | Override HTTP method for upstream | Yes |
+| `priority` | int | Match priority | Yes |
+| `protocol` | enum | Protocol type | Yes |
+| `auth_required` | bool | Whether API key authentication is required (default: true) | Yes |
+| `description` | string | Route description | Yes |
+| `enabled` | bool | Route active state | Yes |
+| `metering_expr` | string | Expression to calculate request cost | Yes |
+| `metering_mode` | enum | How usage is measured | Yes |
+| `request_transform` | object | Request transformation | Yes |
+| `response_transform` | object | Response transformation | Yes |
+| `created_at` | timestamp | Creation time | No |
+| `updated_at` | timestamp | Last update time | No |
 
-| Attribute | Type | Description |
-|-----------|------|-------------|
-| `name` | string | Route name |
-| `description` | string | Route description |
-| `path_pattern` | string | URL pattern to match |
-| `match_type` | enum | exact, prefix, regex |
-| `methods` | []string | HTTP methods (empty = all) |
-| `path_rewrite` | string | Path transformation |
-| `protocol` | enum | http, http_stream, sse, websocket |
-| `metering_mode` | enum | request, bytes, response_field, custom |
-| `priority` | int | Matching priority |
-| `enabled` | bool | Route active |
-| `created_at` | timestamp | Creation time |
+### Host Match Types
 
-**Relationships**:
+| Value | Description |
+|-------|-------------|
+| (empty) | Match any host (default, backward compatible) |
+| `exact` | Exact host match (case-insensitive) |
+| `wildcard` | Wildcard match (`*.example.com` matches one subdomain level) |
+| `regex` | Regular expression match |
 
-| Relationship | Type | Description |
-|--------------|------|-------------|
-| `upstream` | upstreams | Target backend |
+### Match Types
 
-**Example**:
+| Value | Description |
+|-------|-------------|
+| `exact` | Exact path match |
+| `prefix` | Prefix match (default) |
+| `regex` | Regular expression match |
+
+### Protocol Types
+
+| Value | Description |
+|-------|-------------|
+| `http` | Standard HTTP |
+| `http_stream` | Streaming HTTP |
+| `sse` | Server-Sent Events |
+| `websocket` | WebSocket |
+
+### Metering Modes
+
+| Value | Description |
+|-------|-------------|
+| `request` | Count each request as 1 |
+| `response_field` | Extract count from response |
+| `bytes` | Count bytes transferred |
+| `custom` | Use metering_expr for custom calculation |
+
+### Example
 
 ```json
 {
   "data": {
     "type": "routes",
-    "id": "rte_abc123",
+    "id": "rt_abc123",
     "attributes": {
-      "name": "users-api",
-      "path_pattern": "/api/v1/users/*",
+      "name": "API v2",
+      "host_pattern": "api.example.com",
+      "host_match_type": "exact",
+      "path_pattern": "/v2/*",
       "match_type": "prefix",
       "methods": ["GET", "POST", "PUT", "DELETE"],
-      "path_rewrite": "/users/$1",
-      "protocol": "http",
-      "metering_mode": "request",
+      "upstream_id": "up_xyz789",
+      "path_rewrite": "/api/v2$1",
       "priority": 100,
-      "enabled": true
-    },
-    "relationships": {
-      "upstream": {
-        "data": { "type": "upstreams", "id": "ups_abc123" }
-      }
+      "protocol": "http",
+      "auth_required": true,
+      "description": "Version 2 API routes",
+      "enabled": true,
+      "metering_mode": "request",
+      "created_at": "2025-01-01T00:00:00Z",
+      "updated_at": "2025-01-15T00:00:00Z"
     }
   }
 }
 ```
 
----
+### Example: Public Route (No Authentication)
 
-## Webhooks
-
-Represents webhook subscriptions.
-
-**Type**: `webhooks`
-
-**Endpoints**:
-- `GET /admin/webhooks` - List webhooks
-- `GET /admin/webhooks/:id` - Get webhook
-- `POST /admin/webhooks` - Create webhook
-- `PUT /admin/webhooks/:id` - Update webhook
-- `DELETE /admin/webhooks/:id` - Delete webhook
-
-**Attributes**:
-
-| Attribute | Type | Description |
-|-----------|------|-------------|
-| `name` | string | Webhook name |
-| `url` | string | Delivery URL |
-| `events` | []string | Subscribed events |
-| `secret` | string | Signing secret |
-| `enabled` | bool | Webhook active |
-| `created_at` | timestamp | Creation time |
-
-**Example**:
+For reverse proxy scenarios where the upstream handles its own authentication:
 
 ```json
 {
   "data": {
-    "type": "webhooks",
-    "id": "whk_abc123",
+    "type": "routes",
+    "id": "rt_public123",
     "attributes": {
-      "name": "Slack Notifications",
-      "url": "https://hooks.slack.com/services/xxx",
-      "events": ["user.created", "quota.exceeded"],
+      "name": "Deployed App",
+      "host_pattern": "myapp.apps.example.com",
+      "host_match_type": "exact",
+      "path_pattern": "/*",
+      "match_type": "prefix",
+      "upstream_id": "up_myapp",
+      "auth_required": false,
+      "description": "Public route for deployed application",
       "enabled": true
     }
   }
 }
 ```
 
+### Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/admin/routes` | List routes |
+| POST | `/admin/routes` | Create route |
+| GET | `/admin/routes/{id}` | Get route |
+| PUT | `/admin/routes/{id}` | Update route |
+| DELETE | `/admin/routes/{id}` | Delete route |
+
+**Implementation**: `adapters/http/admin/routes.go:699-729`
+
 ---
 
-## Usage Events
+## Upstreams Resource
 
-Represents API usage records. Events can originate from the proxy (automatic) or external services (via [[Metering-API]]).
+**Type**: `upstreams`
+
+### Attributes
+
+| Attribute | Type | Description | Mutable |
+|-----------|------|-------------|---------|
+| `name` | string | Upstream name | Yes |
+| `description` | string | Upstream description | Yes |
+| `base_url` | string | Upstream base URL | Yes |
+| `timeout_ms` | int | Request timeout in ms (default: 30000) | Yes |
+| `max_idle_conns` | int | Connection pool size (default: 100) | Yes |
+| `idle_conn_timeout_ms` | int | Idle connection timeout in ms (default: 90000) | Yes |
+| `auth_type` | enum | Authentication type | Yes |
+| `auth_header` | string | Custom auth header name | Yes |
+| `auth_value_encrypted` | bytes | Encrypted auth credentials | Yes |
+| `enabled` | bool | Upstream active state | Yes |
+| `created_at` | timestamp | Creation time | No |
+| `updated_at` | timestamp | Last update time | No |
+
+### Auth Types
+
+| Value | Description |
+|-------|-------------|
+| `none` | No authentication |
+| `header` | Custom header |
+| `bearer` | Bearer token |
+| `basic` | Basic authentication |
+
+### Example
+
+```json
+{
+  "data": {
+    "type": "upstreams",
+    "id": "up_xyz789",
+    "attributes": {
+      "name": "Main API",
+      "description": "Primary backend service",
+      "base_url": "https://api.example.com",
+      "timeout_ms": 30000,
+      "max_idle_conns": 100,
+      "idle_conn_timeout_ms": 90000,
+      "auth_type": "bearer",
+      "auth_header": "Authorization",
+      "enabled": true,
+      "created_at": "2025-01-01T00:00:00Z",
+      "updated_at": "2025-01-15T00:00:00Z"
+    }
+  }
+}
+```
+
+### Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/admin/upstreams` | List upstreams |
+| POST | `/admin/upstreams` | Create upstream |
+| GET | `/admin/upstreams/{id}` | Get upstream |
+| PUT | `/admin/upstreams/{id}` | Update upstream |
+| DELETE | `/admin/upstreams/{id}` | Delete upstream |
+
+**Implementation**: `adapters/http/admin/routes.go:731-744`
+
+---
+
+## Dynamic Module Resources
+
+Modules defined in `core/modules/` automatically get CRUD endpoints with resource types based on their plural name.
+
+### URL Pattern
+
+```
+GET    /{module_plural}           # List
+POST   /{module_plural}           # Create
+GET    /{module_plural}/{id}      # Get
+PUT    /{module_plural}/{id}      # Update
+DELETE /{module_plural}/{id}      # Delete
+POST   /{module_plural}/{id}/{action}  # Custom action
+```
+
+### Example: Custom Module
+
+For a module with `plural: widgets`:
+
+```json
+{
+  "data": {
+    "type": "widgets",
+    "id": "wgt_abc123",
+    "attributes": {
+      "name": "My Widget",
+      "config": {"key": "value"}
+    }
+  }
+}
+```
+
+**Implementation**: `core/channel/http/http.go:236-405`
+
+---
+
+## Usage Events Resource
 
 **Type**: `usage_events`
 
-**Endpoints**:
-- `GET /admin/usage` - List usage events
-- `GET /admin/users/:id/usage` - User's usage
-- `POST /api/v1/meter` - Submit external events ([[Metering-API]])
-- `GET /api/v1/meter` - Query events (admin only)
+External usage events submitted via the Metering API.
 
-**Attributes**:
+### Attributes
 
-| Attribute | Type | Description |
-|-----------|------|-------------|
-| `user_id` | string | User who generated the event |
-| `event_type` | string | Event category (e.g., `api.request`, `deployment.started`) |
-| `resource_id` | string | Identifier of the resource used |
-| `resource_type` | string | Type of resource (e.g., `deployment`, `storage`) |
-| `quantity` | float | Units consumed (default: 1.0) |
-| `source` | string | Event origin: `proxy` or service name |
-| `metadata` | object | Arbitrary key-value context |
-| `timestamp` | timestamp | When the event occurred |
-| `method` | string | HTTP method (proxy events) |
-| `path` | string | Request path (proxy events) |
-| `status_code` | int | Response status (proxy events) |
-| `latency_ms` | int | Response time (proxy events) |
-| `request_bytes` | int | Request size (proxy events) |
-| `response_bytes` | int | Response size (proxy events) |
+| Attribute | Type | Description | Mutable |
+|-----------|------|-------------|---------|
+| `user_id` | string | User to attribute usage to | No |
+| `event_type` | string | Event category (e.g., `deployment.started`) | No |
+| `resource_id` | string | Identifier of resource used | No |
+| `resource_type` | string | Type of resource | No |
+| `quantity` | float64 | Units consumed (default: 1.0) | No |
+| `metadata` | object | Arbitrary key-value context | No |
+| `timestamp` | timestamp | When event occurred | No |
+| `source` | string | Service that submitted event | No |
+| `created_at` | timestamp | When event was recorded | No |
 
-**Relationships**:
+### Event Types
 
-| Relationship | Type | Description |
-|--------------|------|-------------|
-| `user` | users | Request user |
-| `api_key` | api_keys | API key used |
-| `route` | routes | Matched route |
+| Value | Description |
+|-------|-------------|
+| `api.request` | API request from external service |
+| `deployment.created` | Deployment created |
+| `deployment.started` | Deployment started running |
+| `deployment.stopped` | Deployment stopped |
+| `deployment.deleted` | Deployment removed |
+| `compute.minutes` | Compute time in minutes |
+| `storage.gb_hours` | Storage in GB-hours |
+| `bandwidth.gb` | Data transfer in GB |
+| `custom.*` | Custom event types |
 
-**Example (External Event)**:
+### Example: Submit Events
+
+```json
+{
+  "data": [
+    {
+      "type": "usage_events",
+      "attributes": {
+        "id": "evt_abc123",
+        "user_id": "usr_xyz789",
+        "event_type": "deployment.started",
+        "resource_id": "depl_456",
+        "resource_type": "deployment",
+        "quantity": 1,
+        "metadata": {
+          "template_id": "tmpl_789",
+          "region": "us-east-1"
+        },
+        "timestamp": "2026-01-19T12:00:00Z"
+      }
+    }
+  ]
+}
+```
+
+### Example: Query Response
 
 ```json
 {
@@ -380,21 +582,172 @@ Represents API usage records. Events can originate from the proxy (automatic) or
       "resource_id": "depl_456",
       "resource_type": "deployment",
       "quantity": 1,
-      "source": "hoster-service",
       "metadata": {
-        "template_id": "tmpl_789",
-        "region": "us-east-1"
+        "template_id": "tmpl_789"
       },
-      "timestamp": "2026-01-19T12:00:00Z"
+      "timestamp": "2026-01-19T12:00:00Z",
+      "source": "hoster-service",
+      "created_at": "2026-01-19T12:00:01Z"
     }
   }
 }
 ```
 
+### Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/v1/meter` | Submit usage events |
+| GET | `/api/v1/meter` | Query usage events (admin) |
+
+**Implementation**: `adapters/http/admin/meter.go`
+
+See [Metering API Specification](metering-api.md) for full details.
+
 ---
 
-## See Also
+## Portal Authentication Endpoints
 
-- [[JSON-API-Format]] - Response format
-- [[Pagination]] - Collection pagination
-- [[Error-Codes]] - Error responses
+> **Note**: These endpoints use plain JSON format (not JSON:API) for simplicity with SPA frontends.
+> They do NOT require API key authentication.
+
+**Implementation**: `core/channel/http/auth.go`
+
+### Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/portal/auth/login` | Authenticate user |
+| POST | `/api/portal/auth/register` | Register new user |
+| POST | `/api/portal/auth/logout` | End session |
+| GET | `/api/portal/auth/me` | Get current user |
+| GET | `/api/portal/auth/setup-required` | Check if first-time setup needed |
+| POST | `/api/portal/auth/setup` | First-time admin setup |
+
+### Session Management
+
+- **Cookie Name**: `apigate_session`
+- **Cookie Attributes**: `HttpOnly`, `SameSite=Lax`
+- **Session Duration**: 7 days
+- **Cookie Content**: Base64-encoded JSON with `user_id`, `email`, `name`, `expires_at`
+
+### Login Request
+
+```json
+POST /api/portal/auth/login
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "password123"
+}
+```
+
+### Login Response (Success)
+
+```json
+{
+  "success": true,
+  "user": {
+    "id": "usr_abc123",
+    "email": "user@example.com",
+    "name": "John Doe"
+  }
+}
+```
+
+### Register Request
+
+```json
+POST /api/portal/auth/register
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "password123",
+  "name": "John Doe"
+}
+```
+
+### Register Response (Success)
+
+HTTP 201 Created
+
+```json
+{
+  "success": true,
+  "user": {
+    "id": "usr_abc123",
+    "email": "user@example.com",
+    "name": "John Doe"
+  }
+}
+```
+
+### Get Current User
+
+```json
+GET /api/portal/auth/me
+Cookie: apigate_session=...
+
+Response:
+{
+  "user": {
+    "id": "usr_abc123",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "status": "active",
+    "plan_id": "free"
+  }
+}
+```
+
+### Error Response
+
+```json
+{
+  "error": "invalid email or password"
+}
+```
+
+### Password Requirements
+
+- Minimum 8 characters
+- Must contain: uppercase letter, lowercase letter, digit
+
+### Validation Errors
+
+| Error | Condition |
+|-------|-----------|
+| `email is required` | Missing email field |
+| `invalid email format` | Email doesn't contain `@` |
+| `password is required` | Missing password field |
+| `password must be at least 8 characters` | Password too short |
+| `email already registered` | Duplicate email on register |
+| `invalid email or password` | Login credentials invalid |
+| `account is {status}` | User account not active |
+
+### SPA Integration Example
+
+```javascript
+// Login
+const response = await fetch('/api/portal/auth/login', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ email, password }),
+  credentials: 'include'  // Required for cookies
+});
+
+// Check authentication
+const me = await fetch('/api/portal/auth/me', {
+  credentials: 'include'
+});
+if (me.ok) {
+  const { user } = await me.json();
+  // User is authenticated
+}
+```
+
+### Alternate Path
+
+These endpoints are also available at `/mod/auth/*` via the module system.
