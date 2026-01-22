@@ -1,158 +1,99 @@
-# Pagination
+# Pagination Specification
 
-APIGate uses JSON:API style pagination for collection endpoints.
+> Implementation: `pkg/jsonapi/pagination.go`
 
----
+All collection endpoints support pagination using JSON:API style parameters.
 
 ## Query Parameters
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `page[number]` | int | 1 | Page number (1-indexed) |
-| `page[size]` | int | 20 | Items per page (max: 100) |
+### JSON:API Style (Preferred)
 
-### Example Request
+| Parameter | Description | Example |
+|-----------|-------------|---------|
+| `page[number]` | Page number (1-based) | `?page[number]=2` |
+| `page[size]` | Items per page | `?page[size]=50` |
 
-```bash
-curl -H "X-API-Key: ak_xxx" \
-  "http://localhost:8080/api/users?page[number]=2&page[size]=50"
-```
+### Legacy Style (Supported)
 
----
+| Parameter | Description | Example |
+|-----------|-------------|---------|
+| `page` | Page number (1-based) | `?page=2` |
+| `per_page` | Items per page | `?per_page=50` |
+| `limit` | Alias for per_page | `?limit=50` |
 
-## Response Format
-
-### Pagination Metadata
-
-Collection responses include pagination in `meta` and `links`:
-
-```json
-{
-  "data": [...],
-  "meta": {
-    "total": 100,
-    "page": 2,
-    "per_page": 20,
-    "pages": 5
-  },
-  "links": {
-    "self": "/api/users?page[number]=2&page[size]=20",
-    "first": "/api/users?page[number]=1&page[size]=20",
-    "prev": "/api/users?page[number]=1&page[size]=20",
-    "next": "/api/users?page[number]=3&page[size]=20",
-    "last": "/api/users?page[number]=5&page[size]=20"
-  }
-}
-```
-
-### Meta Fields
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `total` | int | Total items across all pages |
-| `page` | int | Current page number |
-| `per_page` | int | Items per page |
-| `pages` | int | Total number of pages |
-
-### Link Fields
-
-| Field | Description |
-|-------|-------------|
-| `self` | Current page URL |
-| `first` | First page URL |
-| `prev` | Previous page URL (omitted on first page) |
-| `next` | Next page URL (omitted on last page) |
-| `last` | Last page URL |
-
----
+**Implementation**: `pkg/jsonapi/pagination.go:113-157`
 
 ## Default Values
 
 | Setting | Value |
 |---------|-------|
-| Default page size | 20 |
-| Maximum page size | 100 |
-| Starting page | 1 |
+| Default page | 1 |
+| Default per_page | 20 |
+| Maximum per_page | 100 |
 
----
+## Response Structure
 
-## Examples
+Paginated responses include both `meta` and `links` sections:
 
-### First Page
-
-```bash
-curl "http://localhost:8080/api/users"
-# Equivalent to: ?page[number]=1&page[size]=20
-```
-
-Response:
 ```json
 {
   "data": [...],
   "meta": {
-    "total": 100,
-    "page": 1,
+    "total": 150,
+    "page": 2,
     "per_page": 20,
-    "pages": 5
+    "pages": 8
   },
   "links": {
-    "self": "/api/users?page[number]=1&page[size]=20",
-    "first": "/api/users?page[number]=1&page[size]=20",
-    "next": "/api/users?page[number]=2&page[size]=20",
-    "last": "/api/users?page[number]=5&page[size]=20"
+    "self": "/admin/users?page[number]=2&page[size]=20",
+    "first": "/admin/users?page[number]=1&page[size]=20",
+    "last": "/admin/users?page[number]=8&page[size]=20",
+    "prev": "/admin/users?page[number]=1&page[size]=20",
+    "next": "/admin/users?page[number]=3&page[size]=20"
   }
 }
 ```
 
-### Custom Page Size
+## Meta Object
 
-```bash
-curl "http://localhost:8080/api/users?page[size]=50"
-```
+| Key | Type | Description |
+|-----|------|-------------|
+| `total` | int64 | Total number of items across all pages |
+| `page` | int | Current page number (1-based) |
+| `per_page` | int | Number of items per page |
+| `pages` | int | Total number of pages |
 
-Response:
-```json
-{
-  "meta": {
-    "total": 100,
-    "page": 1,
-    "per_page": 50,
-    "pages": 2
-  }
-}
-```
+**Implementation**: `pkg/jsonapi/pagination.go:104-111`
 
-### Last Page
+## Links Object
 
-```bash
-curl "http://localhost:8080/api/users?page[number]=5"
-```
+| Key | Type | Description | Presence |
+|-----|------|-------------|----------|
+| `self` | string | Current page URL | Always |
+| `first` | string | First page URL | Always |
+| `last` | string | Last page URL | Always |
+| `prev` | string | Previous page URL | When page > 1 |
+| `next` | string | Next page URL | When page < total pages |
 
-Response:
-```json
-{
-  "meta": {
-    "total": 100,
-    "page": 5,
-    "per_page": 20,
-    "pages": 5
-  },
-  "links": {
-    "self": "/api/users?page[number]=5&page[size]=20",
-    "first": "/api/users?page[number]=1&page[size]=20",
-    "prev": "/api/users?page[number]=4&page[size]=20",
-    "last": "/api/users?page[number]=5&page[size]=20"
-  }
-}
-```
+**Implementation**: `pkg/jsonapi/pagination.go:65-82`
 
-Note: `next` link is omitted on the last page.
+## Behavior Rules
 
----
+### Page Number
 
-## Edge Cases
+1. Page numbers are 1-based (first page is 1, not 0)
+2. Page number < 1 defaults to 1
+3. Page number > total pages returns empty data array
 
-### Empty Collection
+### Per Page
+
+1. Per page < 1 defaults to 20
+2. Per page > 100 is capped at 100
+3. Per page = 0 defaults to 20
+
+### Empty Collections
+
+When a collection has no items:
 
 ```json
 {
@@ -161,89 +102,98 @@ Note: `next` link is omitted on the last page.
     "total": 0,
     "page": 1,
     "per_page": 20,
-    "pages": 0
+    "pages": 1
   },
   "links": {
-    "self": "/api/users?page[number]=1&page[size]=20"
+    "self": "/admin/users?page[number]=1&page[size]=20",
+    "first": "/admin/users?page[number]=1&page[size]=20",
+    "last": "/admin/users?page[number]=1&page[size]=20"
   }
 }
 ```
 
-### Page Beyond Range
+## Implementation Usage
 
-Request for page 10 when only 5 pages exist:
+### Parsing Parameters
 
-```json
-{
-  "data": [],
-  "meta": {
-    "total": 100,
-    "page": 10,
-    "per_page": 20,
-    "pages": 5
-  }
+```go
+import "github.com/artpar/apigate/pkg/jsonapi"
+
+func ListUsers(w http.ResponseWriter, r *http.Request) {
+    // Parse pagination params with default per_page of 20
+    page, perPage := jsonapi.ParsePaginationParams(r.URL.Query(), 20)
+
+    // Use for database query
+    offset := (page - 1) * perPage
+    limit := perPage
+
+    // Query database
+    users, total := db.ListUsers(offset, limit)
+
+    // Create pagination object
+    pagination := jsonapi.NewPagination(total, page, perPage, r.URL.String())
+
+    // Write response
+    jsonapi.WriteCollection(w, http.StatusOK, resources, pagination)
 }
 ```
 
-### Invalid Parameters
+### Pagination Object Methods
 
-| Invalid Input | Behavior |
-|---------------|----------|
-| `page[number]=0` | Defaults to 1 |
-| `page[number]=-1` | Defaults to 1 |
-| `page[size]=0` | Defaults to 20 |
-| `page[size]=200` | Capped at 100 |
-| `page[size]=-1` | Defaults to 20 |
+| Method | Return | Description |
+|--------|--------|-------------|
+| `TotalPages()` | int | Calculate total pages |
+| `HasPrev()` | bool | Check if previous page exists |
+| `HasNext()` | bool | Check if next page exists |
+| `Offset()` | int | Get database offset |
+| `Limit()` | int | Get database limit |
+| `Links()` | *Links | Generate pagination links |
+| `Meta()` | Meta | Generate pagination metadata |
 
----
+**Implementation**: `pkg/jsonapi/pagination.go:33-111`
 
-## Client Implementation
+## Example Requests
 
-### Iterate All Pages
+### First Page (Default)
 
-```python
-def get_all_items(base_url, api_key):
-    items = []
-    page = 1
-
-    while True:
-        response = requests.get(
-            f"{base_url}?page[number]={page}&page[size]=100",
-            headers={'X-API-Key': api_key}
-        )
-        data = response.json()
-
-        items.extend(data['data'])
-
-        if 'next' not in data.get('links', {}):
-            break
-
-        page += 1
-
-    return items
+```
+GET /admin/users
 ```
 
-### Using Links
+Response includes:
+- `page`: 1
+- `per_page`: 20
+- Links: self, first, last, next (if more pages)
 
-```python
-def get_all_items_with_links(url, api_key):
-    items = []
+### Specific Page
 
-    while url:
-        response = requests.get(url, headers={'X-API-Key': api_key})
-        data = response.json()
-
-        items.extend(data['data'])
-
-        # Follow 'next' link
-        url = data.get('links', {}).get('next')
-
-    return items
+```
+GET /admin/users?page[number]=3&page[size]=50
 ```
 
----
+Response includes:
+- `page`: 3
+- `per_page`: 50
+- Links: self, first, last, prev, next (if applicable)
 
-## See Also
+### Last Page
 
-- [[JSON-API-Format]] - Response format
-- [[Error-Codes]] - Error responses
+```
+GET /admin/users?page[number]=10&page[size]=20
+```
+
+Response includes:
+- `page`: 10
+- `per_page`: 20
+- Links: self, first, last, prev (no next)
+
+## Endpoints Supporting Pagination
+
+| Endpoint | Default per_page |
+|----------|------------------|
+| `GET /admin/users` | 20 |
+| `GET /admin/keys` | 20 |
+| `GET /admin/plans` | 20 |
+| `GET /admin/routes` | 20 |
+| `GET /admin/upstreams` | 20 |
+| Module list endpoints | 20 |

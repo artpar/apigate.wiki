@@ -77,7 +77,8 @@ This document defines all JSON:API resource types used in the APIGate API.
 | GET | `/admin/users` | List users (paginated) |
 | POST | `/admin/users` | Create user |
 | GET | `/admin/users/{id}` | Get user |
-| PUT | `/admin/users/{id}` | Update user |
+| PUT | `/admin/users/{id}` | Update user (full) |
+| PATCH | `/admin/users/{id}` | Update user (partial) |
 | DELETE | `/admin/users/{id}` | Delete user |
 
 **Implementation**: `adapters/http/admin/admin.go:646-660`
@@ -267,7 +268,8 @@ Keys in list don't include the full key:
 | GET | `/admin/plans` | List plans |
 | POST | `/admin/plans` | Create plan |
 | GET | `/admin/plans/{id}` | Get plan |
-| PUT | `/admin/plans/{id}` | Update plan |
+| PUT | `/admin/plans/{id}` | Update plan (full) |
+| PATCH | `/admin/plans/{id}` | Update plan (partial) |
 | DELETE | `/admin/plans/{id}` | Delete plan |
 
 **Implementation**: `adapters/http/admin/plans.go:324-343`
@@ -399,7 +401,8 @@ For reverse proxy scenarios where the upstream handles its own authentication:
 | GET | `/admin/routes` | List routes |
 | POST | `/admin/routes` | Create route |
 | GET | `/admin/routes/{id}` | Get route |
-| PUT | `/admin/routes/{id}` | Update route |
+| PUT | `/admin/routes/{id}` | Update route (full) |
+| PATCH | `/admin/routes/{id}` | Update route (partial) |
 | DELETE | `/admin/routes/{id}` | Delete route |
 
 **Implementation**: `adapters/http/admin/routes.go:699-729`
@@ -467,7 +470,8 @@ For reverse proxy scenarios where the upstream handles its own authentication:
 | GET | `/admin/upstreams` | List upstreams |
 | POST | `/admin/upstreams` | Create upstream |
 | GET | `/admin/upstreams/{id}` | Get upstream |
-| PUT | `/admin/upstreams/{id}` | Update upstream |
+| PUT | `/admin/upstreams/{id}` | Update upstream (full) |
+| PATCH | `/admin/upstreams/{id}` | Update upstream (partial) |
 | DELETE | `/admin/upstreams/{id}` | Delete upstream |
 
 **Implementation**: `adapters/http/admin/routes.go:731-744`
