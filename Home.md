@@ -81,3 +81,6 @@ See [Resource Types](resource-types.md) for Settings and Certificates module end
 |---------|------|---------|
 | 1.1.0 | 2025-01-25 | Added module-generated endpoints (Settings, Certificates) |
 | 1.0.0 | 2025-01-19 | Initial JSON:API alignment |
+
+---
+_Last synced: 2026-01-26 06:47:03 UTC from docs/spec/_
