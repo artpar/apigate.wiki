@@ -86,4 +86,4 @@ See [Resource Types](resource-types.md) for Settings and Certificates module end
 | 1.0.0 | 2025-01-19 | Initial JSON:API alignment |
 
 ---
-_Last synced: 2026-02-09 12:08:23 UTC from docs/spec/_
+_Last synced: 2026-02-11 07:10:55 UTC from docs/spec/_
